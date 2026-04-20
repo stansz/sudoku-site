@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔢 OGS Sudoku</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: #0a1628;
+      color: #e8ecf4;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 2rem;
+      border-bottom: 1px solid #2a2d40;
+    }
+    header h1 { margin: 0; font-size: 1.5rem; font-weight: 400; }
+    header a { color: #3b82f6; text-decoration: none; font-size: 0.9rem; }
+    .container { max-width: 700px; margin: 0 auto; padding: 2rem 1rem; }
+    .controls-row {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+    }
+    select, button {
+      background: linear-gradient(to bottom, #1e2238, #1a1d2e);
+      border: 1px solid #2a2d40;
+      color: #e8ecf4;
+      padding: 0.6rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 1rem;
+      transition: all 0.2s;
+    }
+    select:hover, button:hover { background: #3b82f6; border-color: #3b82f6; color: white; }
+    select { min-width: 100px; }
+    #timer {
+      font-family: monospace;
+      font-size: 1.5rem;
+      font-weight: bold;
+      min-width: 5rem;
+      text-align: center;
+      color: #8890a8;
+    }
+    .mid-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      gap: 0.75rem;
+      max-width: 500px;
+      margin: 0 auto 2rem;
+    }
+    .grid-container {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 2rem;
+      aspect-ratio: 1;
+      max-width: 90vmin;
+      background: #2a2d40;
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    .sudoku-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      gap: 3px;
+      width: 100%;
+      height: 100%;
+      background: #0a1628;
+      border-radius: 6px;
+      padding: 3px;
+      box-sizing: border-box;
+    }
+    .cell {
+      background: #1a1d2e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 4px;
+      position: relative;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .cell:hover { background: #252a3a; }
+    .cell.given {
+      background: linear-gradient(to bottom, #2a2d40, #222640);
+      color: #a8b0c8;
+      font-weight: 900;
+    }
+    .cell.selected {
+      box-shadow: 
+        0 0 0 4px #3b82f6aa,
+        inset 0 0 0 1px #3b82f6;
+      background: #1e2744;
+    }
+    .cell.conflict {
+      color: #ef4444 !important;
+      box-shadow: 
+        inset 0 0 0 2px #ef4444,
+        0 0 0 2px #ef4444aa;
+    }
+    .notes {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      font-size: 0.55rem;
+      color: #8890a8;
+      font-weight: 400;
+      line-height: 0.8;
+      pointer-events: none;
+    }
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      max-width: 240px;
+      margin: 0 auto 2rem;
+    }
+    .numpad button {
+      aspect-ratio: 1;
+      font-size: 1.8rem;
+      font-weight: bold;
+    }
+    .numpad .clear { grid-column: 1 / -1; }
+    .complete-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 22, 40, 0.95);
+      backdrop-filter: blur(8px);
+      z-index: 10000;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #e8ecf4;
+      text-align: center;
+      animation: fadeIn 0.3s;
+    }
+    @keyframes fadeIn { from { opacity: 0; } }
+    .complete-overlay h2 { 
+      font-size: clamp(2.5rem, 8vw, 4rem); 
+      margin: 0 0 1rem; 
+      background: linear-gradient(45deg, #22c55e, #4ade80);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .complete-overlay button { 
+      background: linear-gradient(to right, #22c55e, #16a34a);
+      border-color: #16a34a;
+      color: white;
+      font-size: 1.2rem;
+      padding: 1rem 2rem;
+      margin-top: 1rem;
+    }
+    .complete-overlay button:hover { 
+      background: linear-gradient(to right, #4ade80, #22c55e);
+      border-color: #22c55e;
+    }
+    footer {
+      text-align: center;
+      margin: 3rem 0 1rem;
+      padding: 1rem 0;
+      border-top: 1px solid #2a2d40;
+    }
+    footer p { font-size: 0.75rem; color: #4a5070; margin: 0; }
+
+    /* Theme toggle */
+    .theme-toggle {
+      background: none;
+      border: 1px solid #2a2d40;
+      color: #8890a8;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all 0.2s;
+    }
+    .theme-toggle:hover { background: #3b82f6; color: white; border-color: #3b82f6; }
+
+    /* 3x3 box borders */
+    .cell.box-right { border-right: 2px solid #3b82f6; }
+    .cell.box-bottom { border-bottom: 2px solid #3b82f6; }
+    .cell.box-right.box-bottom { border-right: 2px solid #3b82f6; border-bottom: 2px solid #3b82f6; }
+
+    /* Light mode */
+    body.light {
+      background: #f0f2f5;
+      color: #1a1d2e;
+    }
+    body.light header { border-bottom-color: #d0d5dd; }
+    body.light header a { color: #2563eb; }
+    body.light select, body.light button {
+      background: linear-gradient(to bottom, #ffffff, #f8f9fa);
+      border-color: #d0d5dd;
+      color: #1a1d2e;
+    }
+    body.light select:hover, body.light button:hover { background: #2563eb; border-color: #2563eb; color: white; }
+    body.light #timer { color: #6b7280; }
+    body.light .grid-container {
+      background: #d0d5dd;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    }
+    body.light .sudoku-grid { background: #c0c5cc; }
+    body.light .cell { background: #ffffff; color: #1a1d2e; }
+    body.light .cell:hover { background: #e8ecf4; }
+    body.light .cell.given {
+      background: linear-gradient(to bottom, #f0f2f5, #e8ecf4);
+      color: #374151;
+    }
+    body.light .cell.selected {
+      box-shadow: 0 0 0 4px #3b82f6aa, inset 0 0 0 1px #3b82f6;
+      background: #dbeafe;
+    }
+    body.light .cell.conflict {
+      color: #dc2626 !important;
+      box-shadow: inset 0 0 0 2px #dc2626, 0 0 0 2px #dc262666;
+    }
+    body.light .notes { color: #6b7280; }
+    body.light .cell.box-right, body.light .cell.box-right.box-bottom { border-right-color: #2563eb; }
+    body.light .cell.box-bottom, body.light .cell.box-right.box-bottom { border-bottom-color: #2563eb; }
+    body.light .complete-overlay { background: rgba(240,242,245,0.95); color: #1a1d2e; }
+    body.light footer { border-top-color: #d0d5dd; }
+    body.light footer p { color: #9ca3af; }
+    body.light .theme-toggle { border-color: #d0d5dd; color: #6b7280; }
+    body.light .theme-toggle:hover { background: #2563eb; color: white; border-color: #2563eb; }
+
+    @media (max-width: 600px) {
+      header { padding: 1rem; }
+      .container { padding: 1rem 0.5rem; }
+      .controls-row { flex-direction: column; gap: 0.75rem; }
+      .mid-controls { grid-template-columns: repeat(2, 1fr); }
+      .numpad { grid-template-columns: repeat(3, 1fr); gap: 0.5rem; max-width: none; }
+      .numpad button { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🔢 OGS Sudoku</h1>
+    <div style="display:flex;gap:0.5rem;align-items:center;">
+      <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">☀️</button>
+      <a href="https://ogsapps.cc">← OGS Apps</a>
+    </div>
+  </header>
+  <div class="container">
+    <div class="controls-row">
+      <select id="difficulty">
+        <option value="easy">Easy (35-40 clues)</option>
+        <option value="medium">Medium (28-34 clues)</option>
+        <option value="hard">Hard (22-27 clues)</option>
+      </select>
+      <button id="newgame">New Game</button>
+      <div id="timer">00:00</div>
+    </div>
+    <div class="mid-controls">
+      <button id="notestoggle">Notes</button>
+      <button id="undo">↶ Undo</button>
+      <button id="hint">💡 Hint</button>
+      <button id="erase">✗ Erase</button>
+    </div>
+    <div class="grid-container">
+      <div id="sudoku-grid" class="sudoku-grid"></div>
+    </div>
+    <div id="numpad" class="numpad">
+      <button class="num" data-num="1">1</button>
+      <button class="num" data-num="2">2</button>
+      <button class="num" data-num="3">3</button>
+      <button class="num" data-num="4">4</button>
+      <button class="num" data-num="5">5</button>
+      <button class="num" data-num="6">6</button>
+      <button class="num" data-num="7">7</button>
+      <button class="num" data-num="8">8</button>
+      <button class="num" data-num="9">9</button>
+      <button class="clear">Clear All</button>
+    </div>
+  </div>
+  <div id="complete" class="complete-overlay">
+    <h2>🎉 Congratulations!</h2>
+    <p style="font-size: 1.2rem; margin-bottom: 2rem; color: #8890a8;">You solved the puzzle!</p>
+    <button onclick="newGame(); document.getElementById('complete').style.display='none';">New Game</button>
+  </div>
+  <footer style="text-align:center;margin:2em 0;padding:1em 0;border-top:1px solid #2a2d40;">
+    <p style="font-size:0.75rem;color:#4a5070;">Powered by backtracking algorithms</p>
+  </footer>
+  <script>
+    let userGrid, solution, selected = null, notesMode = false, history = [], startTime = null, timerInterval;
+    function Cell(val = 0) {
+      return { val, notes: new Array(9).fill(false), given: false };
+    }
+    function copyGrid(grid) {
+      return grid.map(row => row.map(cell => ({ ...cell, notes: [...cell.notes] })));
+    }
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    function fillDiagonals(grid) {
+      for (let d = 0; d < 3; d++) {
+        const nums = shuffle(Array.from({ length: 9 }, (_, i) => i + 1));
+        let idx = 0;
+        for (let i = 0; i < 3; i++) {
+          for (let j = 0; j < 3; j++) {
+            grid[d * 3 + i][d * 3 + j].val = nums[idx++];
+          }
+        }
+      }
+    }
+    function isValid(grid, row, col, num) {
+      for (let c2 = 0; c2 < 9; c2++) if (grid[row][c2].val === num) return false;
+      for (let r2 = 0; r2 < 9; r2++) if (grid[r2][col].val === num) return false;
+      const startRow = Math.floor(row / 3) * 3, startCol = Math.floor(col / 3) * 3;
+      for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 3; c2++) if (grid[startRow + r2][startCol + c2].val === num) return false;
+      return true;
+    }
+    function findEmpty(grid) {
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (grid[r][c].val === 0) return [r, c];
+      return null;
+    }
+    function solve(grid) {
+      const empty = findEmpty(grid);
+      if (!empty) return true;
+      const [r, c] = empty;
+      for (let n = 1; n <= 9; n++) {
+        if (isValid(grid, r, c, n)) {
+          grid[r][c].val = n;
+          if (solve(grid)) return true;
+          grid[r][c].val = 0;
+        }
+      }
+      return false;
+    }
+    function solveCount(grid, count) {
+      if (count[0] > 1) return;
+      const empty = findEmpty(grid);
+      if (!empty) { count[0]++; return; }
+      const [r, c] = empty;
+      for (let n = 1; n <= 9; n++) {
+        if (isValid(grid, r, c, n)) {
+          grid[r][c].val = n;
+          solveCount(grid, count);
+          grid[r][c].val = 0;
+          if (count[0] > 1) return;
+        }
+      }
+    }
+    function getClues(diff) {
+      const ranges = { easy: [35, 40], medium: [28, 34], hard: [22, 27] };
+      const [minC, maxC] = ranges[diff];
+      return Math.floor(Math.random() * (maxC - minC + 1)) + minC;
+    }
+    function generatePuzzle(diff) {
+      const fullGrid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => Cell()));
+      fillDiagonals(fullGrid);
+      solve(fullGrid);
+      let puzzleGrid = copyGrid(fullGrid);
+      const clues = getClues(diff);
+      const toRemove = 81 - clues;
+      let removedCount = 0;
+      while (removedCount < toRemove) {
+        const cellIndex = Math.floor(Math.random() * 81);
+        const r = Math.floor(cellIndex / 9);
+        const c = cellIndex % 9;
+        const currentVal = puzzleGrid[r][c].val;
+        if (currentVal === 0) continue;
+        puzzleGrid[r][c].val = 0;
+        const tempGrid = copyGrid(puzzleGrid);
+        const solutionCount = [0];
+        solveCount(tempGrid, solutionCount);
+        if (solutionCount[0] === 1) {
+          removedCount++;
+        } else {
+          puzzleGrid[r][c].val = currentVal;
+        }
+      }
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (puzzleGrid[r][c].val > 0) puzzleGrid[r][c].given = true;
+      return { puzzle: puzzleGrid, solution: fullGrid };
+    }
+    function renderGrid() {
+      const gridEl = document.getElementById('sudoku-grid');
+      gridEl.innerHTML = '';
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const cellEl = document.createElement('div');
+          cellEl.className = 'cell';
+          // 3x3 box borders
+          if (c === 2 || c === 5) cellEl.classList.add('box-right');
+          if (r === 2 || r === 5) cellEl.classList.add('box-bottom');
+          cellEl.dataset.r = r;
+          cellEl.dataset.c = c;
+          cellEl.onclick = () => selectCell(r, c);
+          updateCellDisplay(cellEl, r, c);
+          gridEl.appendChild(cellEl);
+        }
+      }
+    }
+    function updateCellDisplay(el, r, c) {
+      const cell = userGrid[r][c];
+      el.classList.toggle('given', cell.given);
+      el.classList.toggle('selected', selected && selected.r === r && selected.c === c);
+      el.classList.toggle('conflict', hasConflict(r, c));
+      el.innerHTML = '';
+      if (cell.val > 0) {
+        const numDiv = document.createElement('div');
+        numDiv.className = 'number';
+        numDiv.textContent = cell.val;
+        el.appendChild(numDiv);
+      } else {
+        const notesList = cell.notes.map((has, i) => has ? i + 1 : null).filter(Boolean).sort((a, b) => a - b);
+        if (notesList.length) {
+          const notesDiv = document.createElement('div');
+          notesDiv.className = 'notes';
+          notesDiv.textContent = notesList.join('');
+          el.appendChild(notesDiv);
+        }
+      }
+    }
+    function hasConflict(r, c) {
+      const cell = userGrid[r][c];
+      if (cell.val === 0) return false;
+      const num = cell.val;
+      for (let cc = 0; cc < 9; cc++) if (cc !== c && userGrid[r][cc].val === num) return true;
+      for (let rr = 0; rr < 9; rr++) if (rr !== r && userGrid[rr][c].val === num) return true;
+      const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        const rr = br + i, cc = bc + j;
+        if ((rr !== r || cc !== c) && userGrid[rr][cc].val === num) return true;
+      }
+      return false;
+    }
+    function updateConflicts() {
+      document.querySelectorAll('.cell').forEach(el => {
+        const r = parseInt(el.dataset.r), c = parseInt(el.dataset.c);
+        el.classList.toggle('conflict', hasConflict(r, c));
+      });
+    }
+    function selectCell(r, c) {
+      if (selected) {
+        const oldEl = document.querySelector(`[data-r="${selected.r}"][data-c="${selected.c}"]`);
+        if (oldEl) oldEl.classList.remove('selected');
+      }
+      selected = { r, c };
+      const el = document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+      if (el) el.classList.add('selected');
+    }
+    function pushHistory() {
+      history.push(copyGrid(userGrid));
+      if (history.length > 50) history.shift();
+    }
+    function updateTimer() {
+      if (startTime) {
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+        const secs = (elapsed % 60).toString().padStart(2, '0');
+        document.getElementById('timer').textContent = `${mins}:${secs}`;
+      } else {
+        document.getElementById('timer').textContent = '00:00';
+      }
+    }
+    function checkComplete() {
+      let complete = true;
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+        if (userGrid[r][c].val !== solution[r][c].val) { complete = false; break; }
+      }
+      if (complete) {
+        clearInterval(timerInterval);
+        document.getElementById('complete').style.display = 'flex';
+      }
+    }
+    function newGame() {
+      const diff = document.getElementById('difficulty').value;
+      const { puzzle, solution: sol } = generatePuzzle(diff);
+      userGrid = puzzle;
+      solution = sol;
+      history = [];
+      selected = null;
+      notesMode = false;
+      document.getElementById('notestoggle').textContent = 'Notes';
+      startTime = null;
+      clearInterval(timerInterval);
+      timerInterval = setInterval(updateTimer, 1000);
+      renderGrid();
+      updateConflicts();
+      updateTimer();
+    }
+    document.getElementById('newgame').onclick = newGame;
+    document.getElementById('notestoggle').onclick = function() {
+      notesMode = !notesMode;
+      this.textContent = notesMode ? 'Numbers' : 'Notes';
+    };
+    document.getElementById('erase').onclick = function() {
+      if (!selected || userGrid[selected.r][selected.c].given) return;
+      const r = selected.r, c = selected.c;
+      userGrid[r][c].val = 0;
+      userGrid[r][c].notes.fill(false);
+      pushHistory();
+      updateCellDisplay(document.querySelector(`[data-r="${r}"][data-c="${c}"]`), r, c);
+      updateConflicts();
+      if (!startTime) startTime = Date.now();
+      checkComplete();
+    };
+    document.getElementById('hint').onclick = function() {
+      if (!solution) return;
+      const pos = findEmpty(userGrid);
+      if (!pos) return;
+      const [r, c] = pos;
+      selectCell(r, c);
+      userGrid[r][c].val = solution[r][c].val;
+      userGrid[r][c].notes.fill(false);
+      pushHistory();
+      updateCellDisplay(document.querySelector(`[data-r="${r}"][data-c="${c}"]`), r, c);
+      updateConflicts();
+      checkComplete();
+    };
+    document.getElementById('undo').onclick = function() {
+      if (history.length === 0) return;
+      userGrid = copyGrid(history.pop());
+      renderGrid();
+      updateConflicts();
+    };
+    document.querySelectorAll('.num, .clear').forEach(btn => {
+      btn.onclick = function() {
+        if (!selected || userGrid[selected.r][selected.c].given) return;
+        const r = selected.r, c = selected.c;
+        const num = parseInt(this.dataset.num);
+        if (num === undefined) return; // clear
+        if (num === 0) {
+          userGrid[r][c].val = 0;
+          userGrid[r][c].notes.fill(false);
+        } else if (notesMode) {
+          userGrid[r][c].notes[num - 1] = !userGrid[r][c].notes[num - 1];
+        } else {
+          userGrid[r][c].val = num;
+          userGrid[r][c].notes.fill(false);
+        }
+        pushHistory();
+        updateCellDisplay(document.querySelector(`[data-r="${r}"][data-c="${c}"]`), r, c);
+        updateConflicts();
+        if (!startTime) startTime = Date.now();
+        checkComplete();
+      };
+    });
+    document.querySelector('.clear').onclick = function() {
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+        if (!userGrid[r][c].given) {
+          userGrid[r][c].val = 0;
+          userGrid[r][c].notes.fill(false);
+        }
+      }
+      pushHistory();
+      renderGrid();
+      updateConflicts();
+    };
+    document.addEventListener('keydown', e => {
+      if (!selected) return;
+      const key = e.key;
+      if (key >= '1' && key <= '9') {
+        e.preventDefault();
+        document.querySelector(`.num[data-num="${key}"]`).click();
+      } else if (key === 'Backspace' || key === 'Delete' || key === '0') {
+        e.preventDefault();
+        document.querySelector('.clear').click();
+      } else if (key === ' ') {
+        e.preventDefault();
+        document.getElementById('notestoggle').click();
+      }
+    });
+
+    // Theme toggle
+    function toggleTheme() {
+      const body = document.body;
+      body.classList.toggle('light');
+      const btn = document.getElementById('themeBtn');
+      btn.textContent = body.classList.contains('light') ? '🌙' : '☀️';
+      localStorage.setItem('sudoku-theme', body.classList.contains('light') ? 'light' : 'dark');
+    }
+    // Restore theme
+    if (localStorage.getItem('sudoku-theme') === 'light') {
+      document.body.classList.add('light');
+      document.getElementById('themeBtn').textContent = '🌙';
+    }
+
+    // Init
+    newGame();
+    timerInterval = setInterval(updateTimer, 1000);
+  </script>
+</body>
+</html>
